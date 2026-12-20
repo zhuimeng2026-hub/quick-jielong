@@ -51,6 +51,13 @@ exports.loadUser = async (id, expire=defaultExpire)=> withCache(
 exports.clearJielong = id=> cache.clear(`jielong.${id}`)
 
 /**
+ * 清除用户缓存
+ * 用户角色（role）变更后必须调用，否则旧的权限信息会一直生效直到缓存过期
+ * @param {String} id - 用户ID
+ */
+exports.clearUser = id=> cache.clear(`user.${id}`)
+
+/**
  * 加载接龙对象
  * @param {String} id
  * @returns {Jielong}

@@ -53,6 +53,7 @@ const tables = {
         table.string(UID)
         table.integer(STATUS)
         table.string(TYPE)
+        table.string(SUMMARY)
         table.bigint(ADD_ON)
     },
     [OpLog.tableName]       : table=>{
@@ -65,6 +66,14 @@ const tables = {
         table.string(SUMMARY)
         table.bigint(ADD_ON)
     }
+}
+
+/**
+ * 补充缺失的字段（建表逻辑不会修改已存在的表，故需单独迁移）
+ * @type {Object.<string, Array<String>>} 表名 -> 字段名列表
+ */
+const columns = {
+    [Apply.tableName] : [SUMMARY],
 }
 
 /**
@@ -86,6 +95,20 @@ exports.createTableIfNotExist =  async (knex=getKnex())=>{
         await knex.schema.createTable(name, tables[name])
         logger.info(`创建新表 ${name} :)`)
         created ++
+    }
+
+    //迁移：补齐已存在的表所缺失的字段
+    for(const name of Object.keys(columns)){
+        if(!await knex.schema.hasTable(name))
+            continue
+
+        for(const col of columns[name]){
+            if(await knex.schema.hasColumn(name, col))
+                continue
+
+            await knex.schema.alterTable(name, t=> t.string(col))
+            logger.info(`表 ${name} 已补充字段 ${col} :)`)
+        }
     }
 
     logger.info(`初始化完成，共处理 ${names.length} 个表，建表 ${created} 个（耗时${(Date.now()-timing)} ms） :)`)

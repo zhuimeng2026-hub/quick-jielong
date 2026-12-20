@@ -3,13 +3,11 @@ const { RESULT } = require("../../utils/http")
 const { buildDetailShare } = require("../../utils/tool")
 const { ok, warn, showConfirm } = require("../../utils/util")
 
-const uid = getApp().globalData.uid
-
 Page({
     data: {
         showHome: getCurrentPages().length == 0,
         loading: true,
-        uid,
+        uid: undefined,
         bean: {},
         items: [],
         joined: false,
@@ -25,6 +23,7 @@ Page({
         let text = undefined
         let items = []
         let joined = false
+        let uid = this.data.uid
         if(bean.id){
             items = bean.items??[]
             if(bean.mode==0 && bean.quantity<=items.length)
@@ -36,7 +35,8 @@ Page({
             }
             if(bean.addOn)  bean.addOn = datetime(bean.addOn)
             delete bean.items
-            joined = items.some(v=>v.uid==uid)
+            //必须排除未占用的条目（uid为null），否则 null == undefined 会误判为已参与
+            joined = !!uid && items.some(v=>!!v.uid && v.uid==uid)
             if(!joined && !text && bean.mode==0)
                 items.push({seq: items.length+1})
         }
@@ -44,7 +44,11 @@ Page({
     },
     onLoad ({ id }){
         this.setData({ loading: true, showHome: getCurrentPages().length<=1})
-        RESULT(`/detail-${id}`, {}, d=>this.updateBean(d.data))
+        //等待登录完成后再拉取详情，确保能拿到当前用户ID并正确判断是否已参与
+        getApp().globalData.loginReady.then(()=>{
+            this.setData({ uid: getApp().globalData.uid })
+            RESULT(`/detail-${id}`, {}, d=>this.updateBean(d.data))
+        })
     },
     afterDeal (obj){
         getApp().globalData.refresh = true
@@ -74,7 +78,7 @@ Page({
                 "/join",
                 { id:bean.id, value:entry.content, eid: entry.id },
                 d=>{
-                    entry.uid = uid
+                    entry.uid = this.data.uid
                     this.setData({ items, joined: true, tip:'' })
                     ok(`接龙成功`)
                     this.afterDeal()
