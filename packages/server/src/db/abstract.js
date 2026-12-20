@@ -64,9 +64,10 @@ class BaseModel extends Model {
                     if(t.length == 2)
                         q.whereLike(t[1].replaceAll(AT, UNDER), `%${v}%`)
                     else{
+                        //多字段匹配：LIKE_a_b 表示 a 或 b 满足条件
                         q.andWhere(b=>{
                             for (let i = 1; i < t.length; i++){
-                                q.orWhere(t[i].replaceAll(AT, UNDER), 'like', `%${v}%`)
+                                b.orWhere(t[i].replaceAll(AT, UNDER), 'like', `%${v}%`)
                             }
                         })
                     }

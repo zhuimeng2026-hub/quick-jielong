@@ -4,7 +4,7 @@ const { maskText, uuidUpper, dayToMS } = require("../common/tool")
 const config = require("../config")
 const Entry = require("../db/Entry")
 const Jielong = require("../db/Jielong")
-const { PID, SEQ, ID, DAY, ADD_ON, TITLE } = require("../fields")
+const { PID, SEQ, ID, DAY } = require("../fields")
 const { loadJielong, clearJielong } = require("./CacheService")
 
 /**
@@ -44,7 +44,8 @@ exports.createJielong = async (bean, entries)=>{
 
     bean.id = uuidUpper(10)
     bean.title = bean.title.trim()
-    bean.summary = bean.summary.trim()
+    //summary 为选填项，未传时按空串处理，避免直接调用接口时抛异常
+    bean.summary = (bean.summary ?? "").trim()
     bean.addOn = Date.now()
 
     const trx = await Jielong.startTransaction()
@@ -161,9 +162,11 @@ exports.loadJoined = async (uid, size=20, offset=0)=>{
  * @param {QueryBean} bean
  */
 exports.listJielong = async ({ offset=0, size=20, keyword })=>{
-    let q = Jielong.query()
-    if(keyword) q.whereLike(TITLE, `%${keyword}%`)
-    q.orderBy(ADD_ON, 'desc')
+    //使用 BaseModel.buildQuery 统一构建查询条件
+    let q = Jielong.buildQuery({
+        "LIKE_title": keyword,
+        "SORT_addOn": "DESC"
+    })
     q.offset(offset).limit(size)
 
     return await q

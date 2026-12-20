@@ -4,6 +4,8 @@ const cmdArgs = process.argv.splice(2)
 global.isPro = process.env.NODE_ENV === 'production'
 global.isDebug = global.isDebug ??= !global.isPro
 global.showSQL = cmdArgs.includes("--sql")
+//标记显式生成配置文件的场景（config.js 加载时需据此跳过密钥自动初始化）
+global.isGenConfig = cmdArgs.includes("--config")
 
 const { writeFileSync } = require('node:fs')
 const { setupApp } = require("./common/fastify")
@@ -16,6 +18,7 @@ const { CONFIG_FILE } = require('./fields')
 const { createSm4Key } = require('./common/secret')
 const { cloneDeep } = require('lodash')
 const { queryById } = require('./service/JielongService')
+const { setupScheduledJobs } = require('./service/SystemService')
 
 if(cmdArgs.includes("--config")){
     //创建 config.json 文件
@@ -57,6 +60,9 @@ else if(cmdArgs.includes("--query")){
 else{
     const app = setupApp(config)
     routes(app)
+
+    //定时任务：清理过期日志
+    setupScheduledJobs()
 
     app.listen({ port: config.port }, (err) => {
         if (err) {

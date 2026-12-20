@@ -1,5 +1,6 @@
 const { resolve } = require("node:path")
 const fastify = require("fastify")
+const cors = require("@fastify/cors")
 const logger = require("./logger")
 const { error, success } = require('.')
 const { verifyJwtToken } = require("./secret")
@@ -13,6 +14,18 @@ const { Roles } = require("../fields")
  */
 exports.setupApp = config=>{
     const app = fastify({logger: false, disableRequestLogging: true})
+
+    /*
+     * ==================== 跨域 ====================
+     * config.cors 为真时注册跨域支持（开发环境默认开启）
+     */
+    if(config.cors){
+        app.register(cors, {
+            origin: true,
+            credentials: true,
+            methods: ["GET","POST","OPTIONS"]
+        })
+    }
 
     /*
      * ==================== 添加统一异常处理 ====================

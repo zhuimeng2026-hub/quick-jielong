@@ -33,7 +33,8 @@ export default defineConfig({
          * 但未实际安装，导致在使用打包工具（如 rsbuild）时报错
          */
         externals:[
-            'pg', 'pg-query-stream','oracledb', 'tedious', 'sqlite3', 'mysql', 'mysql2'
+            'pg', 'pg-query-stream','oracledb', 'tedious', 'sqlite3', 'mysql', 'mysql2',
+            'mariadb', 'mariadb/callback'
         ],
         filename:{
             js: distFilename

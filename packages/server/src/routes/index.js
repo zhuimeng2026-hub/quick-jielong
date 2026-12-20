@@ -9,7 +9,7 @@ const { code2Session } = require("../service/WeixinService")
 const { saveOpLog } = require("../service/SystemService")
 const User = require("../db/User")
 const { queryById, createJielong, joinJielong, cancelJielong, loadJoined, delJielong } = require("../service/JielongService")
-const { ADD_ON, TITLE, PID, ID, DAY, Roles, Status, SUMMARY } = require("../fields")
+const { TITLE, PID, ID, DAY, Roles, Status, SUMMARY } = require("../fields")
 const { clearJielong } = require("../service/CacheService")
 const adminCtrl = require("./adminCtrl")
 const Apply = require("../db/Apply")
@@ -90,12 +90,12 @@ module.exports = app=>{
         }
         else{
             //我发起的
-            let q = Jielong.query().where({uid})
-            if(keyword && keyword.trim())
-                q.whereLike(TITLE, `%${keyword}%`)
-            q.orderBy(ADD_ON, 'DESC')
+            let q = Jielong.buildQuery({
+                "EQ_uid": uid,
+                "LIKE_title": keyword,
+                "SORT_addOn": "DESC"
+            })
             q.offset(offset).limit(PAGESIZE)
-            // q.page(Math.floor(offset/PAGESIZE), PAGESIZE)
 
             return success(await q)
         }

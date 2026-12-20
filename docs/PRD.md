@@ -174,7 +174,7 @@
 
 所有管理类写操作经 `SystemService.saveOpLog` 落库到 `sys_log`，记录用户 ID、设备品牌、平台、微信版本、操作对象与摘要。可通过 `config.sys.log` 开关控制是否记录。
 
-> ⚠️ `config.sys.logMax`（日志存活天数）目前**仅定义未生效**，没有对应的清理任务，日志表会持续增长。
+`config.sys.logMax`（日志存活天数，默认 360）已生效：服务启动时注册定时任务，每日 03:00 清理超过保留期的记录。
 
 ---
 
@@ -257,6 +257,7 @@
 | 性能 | 轻量、低成本单机部署 | SQLite + 进程内缓存（用户/接龙缓存 2 小时） |
 | 可用性 | 服务异常可观测 | `tracer` 日志（生产写文件，开发输出控制台）+ 操作日志表 |
 | 安全 | 敏感信息保护 | 内容脱敏；管理接口角色校验；JWT 鉴权；写操作留痕 |
+| 安全 | 密钥管理 | 默认密钥随仓库公开，服务启动时（`secret.autoInit=true`）检测到仍在使用默认值会自动重新生成并持久化到 `config.json`；生产环境应通过 `node server.js --config` 生成配置文件 |
 | 兼容 | 深色模式 | `darkmode: true` + TDesign 主题变量 + `prefers-color-scheme` |
 | 部署 | 单机可承载 | pm2 守护 + nginx 反代 + Let's Encrypt 证书 |
 | 成本 | 个人开发者可承受 | 首年约 155 元，后续约 125 元/年（见[上线成本](./小程序上线成本.md)） |
@@ -272,26 +273,25 @@
 | 登录态 UID 丢失导致新用户无法参与 | 高 | ✅ 已修复 |
 | `apply` 表缺 `summary` 列，申请权限必然失败 | 高 | ✅ 已修复 |
 | 角色变更后缓存不生效（最长滞后 2 小时） | 中 | ✅ 已修复 |
-| `bean.summary.trim()` 空值未保护，API 直调会抛异常 | 低 | ⬜ 未修 |
-| `config.cors` 未注册插件，配置不生效 | 低 | ⬜ 未修 |
-| `Jielong.day` 实际为字符串但 schema 声明 `bigint` | 低 | ⬜ 未修 |
-| `globalData.version` 与功能日志版本号不同步 | 低 | ⬜ 未修 |
-| `config.sys.logMax` 未生效，`sys_log` 无清理机制 | 低 | ⬜ 未修 |
+| `bean.summary.trim()` 空值未保护，API 直调会抛异常 | 低 | ✅ 已修复 |
+| `config.cors` 未注册插件，配置不生效 | 低 | ✅ 已修复 |
+| `Jielong.day` 实际为字符串但 schema 声明 `bigint` | 低 | ✅ 已修复 |
+| `config.sys.logMax` 未生效，`sys_log` 无清理机制 | 低 | ✅ 已修复 |
+| `config.secret.autoInit` 无引用（默认密钥公开存在安全隐患） | 中 | ✅ 已修复 |
+| `globalData.version` 与功能日志版本号不同步 | 低 | ✅ 已修复 |
 
 ### 9.2 工程债
 
 - 无自动化测试框架，`packages/server/test/` 下仅有直连真实数据库/微信 API 的手工脚本
-- `db/abstract.js` 中 `buildQuery` / `pageSelect` / `updateById` 等通用查询能力已实现但**无调用方**，可复用于后续列表接口
-- `common/secret.js`、`common/tool.js` 中多个工具函数无调用方
 - 仓库未提交 `pnpm-lock.yaml`，依赖版本不锁定
+- `db/abstract.js` 的 `buildQuery` / `pageSelect` 已投入使用（列表接口），但仍无自动化测试覆盖其前缀 DSL（`LIKE_`/`EQ_`/`IN_`/`LT_`/`GTE_`/`SORT_`）的边界行为
 
 ### 9.3 演进方向
 
 1. **补自动化测试**：为 `JielongService` 的参与/取消/复制逻辑补单元测试，覆盖过期、频次限制、选座抢占等边界
-2. **修正既有缺陷**：优先处理 `summary` 空值保护与 `day` 字段类型
+2. **提交 lockfile**：锁定依赖版本以规避原生模块安装漂移
 3. **版本号统一**：小程序端与功能日志改为单一来源（如从 `package.json` 读取）
-4. **提交 lockfile**：锁定依赖版本以规避原生模块安装漂移
-5. **运营能力**：接龙模板、统计导出、到期提醒
+4. **运营能力**：接龙模板、统计导出、到期提醒
 
 ---
 

@@ -27,7 +27,7 @@ exports.createUser = async id=>{
  * @param {Objection.PartialModelObject<User>} update
  */
 exports.updateUser = async (id, update={})=>{
-    await User.query().where({ id }).update(update)
+    await User.updateById({ id, ...update })
 
     //用户信息（如角色）变更后需要清除缓存，否则旧值会一直生效直到缓存过期
     //此处延迟引入以避免与 CacheService 形成循环依赖

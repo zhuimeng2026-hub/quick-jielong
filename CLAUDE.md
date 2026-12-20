@@ -30,7 +30,9 @@ pnpm serve:build
 - 生成配置文件模板：`node src/server.js --config`（在 `packages/server` 下），生成 `config.json` 并自动填充 sm4Key/jwtKey。`config.json` 被 gitignore，运行时与默认 `config.js` 深度合并。
 - 测试是可直接执行的 plain Node 脚本，没有测试框架。在 `packages/server` 下运行，例如 `node test/join.test.js`、`node test/wxSession.test.js`。测试会直连真实数据库/微信 API，脚本结束自行 `process.exit()`。
 - 小程序端：进入 `packages/weapp` 执行 `pnpm i`，然后在微信开发者工具执行「工具 → 构建 npm」。**不要勾选「使用 SWC 编译脚本文件」**，否则 TDesign 时间选择器无法显示。
-- `better-sqlite3` 是原生模块。`pnpm i` 在**全新安装**（node_modules 不存在）时会自动编译/下载预编译包；但若 node_modules 已存在而 binding 丢失，`pnpm i` 会因"已是最新"而**跳过重建**。此时用 `pnpm -F server rebuild better-sqlite3` 重建——**根目录的 `pnpm rebuild better-sqlite3` 会静默无效**（它不是根依赖）。
+- `better-sqlite3` 是原生模块。`pnpm i` 在**全新安装**（node_modules 不存在）时会自动编译/下载预编译包；但若 node_modules 已存在而 binding 丢失，`pnpm i` 会因"已是最新"而**跳过重建**。此时用 `pnpm rebuild:native` 重建——**根目录的 `pnpm rebuild better-sqlite3` 会静默无效**（它不是根依赖）。
+- 已清理的死代码：`common/tool.js`（`uuid/emptyDir/runOSCmd/osAndAppStats`）、`common/secret.js`（`sm4Encrypt/sm4Decrypt/sm3/stringToBase64/base64ToString`）均无调用方。`createSm4Key` 因 `--config/--key` 仍在使用而保留。
+- `buildQuery` 的**多字段 LIKE 分支**回调参数必须写 `b.orWhere(...)`，误写成外层 `q.orWhere(...)` 会把 OR 条件作用到错误的 builder 上（已修）。
 - 部署：`pnpm serve:build` 后，在产物目录执行 `node server.js --init` 建表，再由 pm2 启动；生产必须设置 `NODE_ENV=production`，SQLite 原生模块从 `lib/better_sqlite3.node` 加载。
 
 ## 后端架构
@@ -56,7 +58,6 @@ pnpm serve:build
 ### 分层与数据模型
 
 - `db/*.js` 是基于 Objection 的模型（`User/Jielong/Entry/Apply/System.OpLog`），表名由静态 `tableName` 指定；`db/abstract.js` 的 `BaseModel` 提供 `count/updateById/buildQuery/pageSelect`。`buildQuery` 用字段名前缀表达条件：`LIKE_/EQ_/IN_/LT_/LTE_/GT_/GTE_/NE_/SORT_`，字段名中的 `@` 代表 `_`。
-  - 注意：`buildQuery/pageSelect/updateById/countWithBuilder` 目前**没有任何调用方**，现有路由都是手写 QueryBuilder。改动这些方法不会影响现有功能，但可以拿来简化新增的列表接口。
 - 表结构在 `src/db/schema/index.js` 集中定义，**新增字段需要同时改 schema、模型类和 `--init`**。建表逻辑只处理不存在的表，**不会修改已存在的表**；`schema/index.js` 里另有 `columns` 映射用于补字段迁移，`--init` 时会执行 `alterTable` 补齐缺失列（幂等）。
 - `src/service/` 承载业务：`JielongService`（创建/参与/取消/复制/列表）、`UserService`、`SystemService`（操作日志、仪表盘）、`CacheService`、`WeixinService`（`jscode2session`）。
 - 接龙两种模式：`Jielong.NORMAL=0` 按顺序报名（每人一条 Entry，受 `quantity` 上限约束，不可重复参与）；`Jielong.FREEDOM=1` 预置条目自由选座（参与时更新 `uid` 为空的 Entry）。
@@ -82,12 +83,14 @@ pnpm serve:build
 
 - 默认 appId 与 `project.config.json` 一致；`appSecret` 需在 `config.json` 中配置，否则登录失败。
 - 生产模式会 `watch` `config.json` 并热重载；开发模式不监听。
-- `secret.sm4Key/jwtKey/jwtExpire/adminIds`、`db.*`（`type: sqlite3|mysql`）、`periodLimits`、`sys.log/logMax` 是主要可调项。
+- `secret.sm4Key/jwtKey/jwtExpire/adminIds`、`db.*`（`type: sqlite3|mysql`）、`periodLimits`、`sys.log/logMax`、`cors` 是主要可调项。
+- **默认密钥是公开的**（随仓库分发）。`secret.autoInit=true` 时，服务启动会检测到仍在使用默认值就自动重新生成并**写回 `config.json` 持久化**（持久化是必需的，否则重启后密钥变化会导致已签发的 TOKEN 全部失效）。生产环境仍建议执行 `node server.js --config` 显式生成配置文件。
+- `cors` 为真时注册 `@fastify/cors`（开发环境默认开启，生产默认关闭）。
 
 ### 字段与数据约定（易踩坑）
 
 - **`sm-crypto` 声明在根 `package.json`，不在 `packages/server`**——服务端 `common/secret.js` 依赖它，靠 `.npmrc` 的 `shamefully-hoist=true` 提升到根才能 require。单独安装 server 子包会缺依赖。
-- **`Jielong.day` 存的是 `YYYY-MM-DD` 字符串**（发起人选的接龙日期），但 schema 里声明成了 `bigint`。SQLite 弱类型所以能跑，但不要按数字处理它。
+- **`Jielong.day` 存的是 `YYYY-MM-DD` 字符串**（发起人选的接龙日期），schema 已声明为 `string`。`Entry.day` 则是参与时间戳（毫秒），声明为 `bigint`。两者类型不同，不要混用。
 - **`Entry.day` 才是参与时间戳**（毫秒）。`loadJoined` 会把查到的 `Entry.day` **覆写回 `Jielong.addOn`**，所以首页/「我参与的」列表是按**参与时间**排序而非创建时间。
 - `config.secret.autoInit` 目前无任何引用，是遗留配置项。
 
@@ -103,9 +106,15 @@ pnpm serve:build
 - 页面：首页（我最近参与的接龙列表 + 管理员菜单/申请入口）、create/success（发起）、view/list（我发起的）、view/detail（参与/取消/复制/修改）、admin/dashboard（仪表盘、审核申请、撤销角色）、other/about。
 - 条目前缀支持递增语法 `第1(+1)排`、`10:00(+30m)`、`2025-01-01(+1d)`，实现在 `utils/tool.js buildEntryPrefixs`。
 
+### 定时任务
+
+- `SystemService.setupScheduledJobs()` 在启动时注册，每日 03:00 执行 `cleanOpLog()`，按 `config.sys.logMax`（默认 360 天）清理 `sys_log`。仅当 `sys.log` 开启且 `logMax>0` 时注册。
+- 返回值为 `node-schedule` 的删除数量（`OpLog.query().delete()` 返回受影响行数，不是 count 查询的结果）。
+
 ## 注意事项
 
 - 依赖版本：`nanoid` 固定 v3（CommonJS 需要），`.ncurc` 已拒绝其升级；npm registry 走 npmmirror。
+- `@fastify/cors` 已加入 `packages/server` 依赖（用于 `config.cors`）。
 - **仓库不提交 `pnpm-lock.yaml`**（已在 `.gitignore`），依赖版本不锁定——安装结果可能随时间漂移，涉及 `better-sqlite3` 原生模块时尤其注意。
 - 操作日志通过 `SystemService.saveOpLog` + `routes/common.js buildOpByWechat` 记录，新增管理类写操作应一并记录。
 - 小程序版本号硬编码在 `packages/weapp/app.js` 的 `globalData.version`（当前 `v26.12.20`）；功能变更同步更新 `docs/功能日志.md`（两者需保持一致，改动时注意别只改一处）。

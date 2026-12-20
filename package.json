@@ -9,7 +9,8 @@
         "serve:sql": "pnpm -F server dev --sql",
         "serve:key": "pnpm -F server dev --key",
         "serve:query": "pnpm -F server dev --query",
-        "serve:build": "pnpm -F server build"
+        "serve:build": "pnpm -F server build",
+        "rebuild:native": "pnpm -F server rebuild better-sqlite3"
     },
     "keywords": [],
     "author": "0604hx/集成显卡",

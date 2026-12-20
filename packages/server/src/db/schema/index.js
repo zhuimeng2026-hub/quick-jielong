@@ -30,7 +30,8 @@ const tables = {
         table.string(ID).primary()
         table.string(UID).index()
         table.string(TITLE)
-        table.bigint(DAY)
+        //接龙日期为 YYYY-MM-DD 字符串（Entry.day 才是参与时间戳）
+        table.string(DAY)
         table.string(SUMMARY)
         table.integer(QUANTITY)
         table.integer(MODE)

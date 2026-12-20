@@ -1,5 +1,6 @@
 const { statSync } = require('node:fs')
 const os = require('node:os')
+const schedule = require('node-schedule')
 const { datetime } = require("../common/date")
 const logger = require("../common/logger")
 const config = require("../config")
@@ -10,6 +11,22 @@ const User = require("../db/User")
 const { ADD_ON, DAY } = require("../fields")
 const { withCache } = require("./CacheService")
 const { stats } = require('../common/cache')
+
+/**
+ * 清理过期日志
+ * @returns {Promise<Number>} 删除的记录数
+ */
+const cleanOpLog = async ()=>{
+    const maxDay = parseInt(config.sys.logMax)
+    if(!maxDay || maxDay<=0)
+        return 0
+
+    const time = Date.now() - maxDay*24*60*60*1000
+    const count = await OpLog.query().where(ADD_ON, "<", time).delete()
+
+    count && logger.info(`已清理 ${count} 条过期日志（保留 ${maxDay} 天）`)
+    return count
+}
 
 module.exports = {
     /**
@@ -27,6 +44,21 @@ module.exports = {
         }
 
         showLogger && logger.info(`${op.uid}${op.summary}`)
+    },
+
+    cleanOpLog,
+
+    /**
+     * 启动定时任务：每日清理过期日志
+     */
+    setupScheduledJobs : ()=>{
+        if(!config.sys.log || !parseInt(config.sys.logMax))
+            return
+
+        schedule.scheduleJob('0 3 * * *', ()=>{
+            cleanOpLog().catch(e=> logger.error("清理过期日志出错", e))
+        })
+        logger.info(`已启用日志清理任务（每日03:00，保留 ${config.sys.logMax} 天）`)
     },
 
     dashboard : async ()=> withCache(`dashboard`, async ()=>{
