@@ -108,7 +108,8 @@ pnpm serve:build
 - 依赖版本：`nanoid` 固定 v3（CommonJS 需要），`.ncurc` 已拒绝其升级；npm registry 走 npmmirror。
 - **仓库不提交 `pnpm-lock.yaml`**（已在 `.gitignore`），依赖版本不锁定——安装结果可能随时间漂移，涉及 `better-sqlite3` 原生模块时尤其注意。
 - 操作日志通过 `SystemService.saveOpLog` + `routes/common.js buildOpByWechat` 记录，新增管理类写操作应一并记录。
-- 小程序版本号硬编码在 `packages/weapp/app.js` 的 `globalData.version`（当前 `v25.3.20`）；功能变更同步更新 `docs/功能日志.md`（最新 `v25.8.6`，两者本来就不同步，改动时注意别只改一处）。
+- 小程序版本号硬编码在 `packages/weapp/app.js` 的 `globalData.version`（当前 `v26.12.20`）；功能变更同步更新 `docs/功能日志.md`（两者需保持一致，改动时注意别只改一处）。
+- `docs/` 下有 [PRD.md](docs/PRD.md)（产品需求）、[功能日志.md](docs/功能日志.md)（版本变更）、[问题排查与修复记录.md](docs/问题排查与修复记录.md)（缺陷与验证过程）、[小程序上线成本.md](docs/小程序上线成本.md)。
 - 后端代码为 CommonJS，小程序代码混用 CommonJS `require` 与 ES `import`（TDesign 组件），保持现有风格即可。
 - `config.cors` 目前没有生效——后端未注册 `@fastify/cors` 插件，该配置项是死的。
 - `common/secret.js` 的 `sm4Encrypt/sm4Decrypt/sm3/stringToBase64` 以及 `common/tool.js` 的 `runOSCmd/osAndAppStats/emptyDir/uuid` 目前都**没有调用方**，属于预留工具函数。SM4 密钥仅用于生成 JWT 之外的遗留用途，实际鉴权只靠 JWT。

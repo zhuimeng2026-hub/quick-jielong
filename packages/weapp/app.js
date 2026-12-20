@@ -62,7 +62,7 @@ App({
         uid: undefined,
         /** @type {Promise<Boolean>} 登录完成的信号 */
         loginReady: Promise.resolve(true),
-        version:  isDev? "DEV" : "v25.3.20",
+        version:  isDev? "DEV" : "v26.12.20",
         author: "集成显卡",
         appName:"快接龙",
     }
