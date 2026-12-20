@@ -2,7 +2,7 @@ const { success, assert } = require("../common")
 const Apply = require("../db/Apply")
 const Jielong = require("../db/Jielong")
 const User = require("../db/User")
-const { STATUS, Status, TYPE, Roles, ID, ROLE, ADD_ON } = require("../fields")
+const { STATUS, Status, TYPE, Roles, ROLE, ADD_ON } = require("../fields")
 const { listJielong, delJielong } = require("../service/JielongService")
 const { dashboard, saveOpLog } = require("../service/SystemService")
 const { updateUser } = require("../service/UserService")
@@ -25,8 +25,8 @@ module.exports = app=>{
         let { id } = req.body
         let apply = await Apply.query().findById(id)
         if(apply && apply.uid){
-            //更新用户权限
-            await User.query().where(ID, apply.uid).update({ role: Roles.DATA })
+            //更新用户权限（走 updateUser 以同步清除用户缓存）
+            await updateUser(apply.uid, { role: Roles.DATA })
             await Apply.query().where({ id }).update({ status: Status.DONE })
 
             saveOpLog(buildOpByWechat(req, `通过 ${apply.uid} 的权限申请`, Apply.tableName))

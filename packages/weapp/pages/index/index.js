@@ -25,9 +25,8 @@ Page({
      * 生命周期函数--监听页面加载
      */
     onLoad(options) {
-        if(app.globalData.uid) return this.loadData()
-
-        setTimeout(this.loadData, 1000)
+        //等待登录完成后再拉取数据，否则请求会因缺少TOKEN而失败
+        app.globalData.loginReady.then(()=>this.loadData())
     },
     onShow (){
         if(app.globalData.refresh==true){
